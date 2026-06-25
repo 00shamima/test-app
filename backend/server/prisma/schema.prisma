@@ -1,0 +1,450 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  EMPLOYEE_USER
+  REGISTERED_USER
+  PUBLIC_VISITOR
+}
+
+enum Visibility {
+  PUBLIC
+  MEMBERS_ONLY
+  EMPLOYEES_ONLY
+  ADMINS_ONLY
+}
+
+enum ContentType {
+  IMAGE
+  PDF
+  VIDEO
+  EXTERNAL_LINK
+}
+
+enum InquiryType {
+  INTERNSHIP
+  SERVICE
+  GENERAL
+}
+
+enum InquiryStatus {
+  NEW
+  REVIEWED
+  CONTACTED
+  CLOSED
+}
+
+enum InvitationStatus {
+  PENDING
+  SENT
+  FAILED
+  ACCEPTED
+}
+
+enum TestimonialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SurveyStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum EmailCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+  PAUSED
+  CANCELLED
+}
+
+enum EmailCampaignType {
+  PROMOTIONAL
+  EDUCATIONAL
+  EVENT
+  INVITATION
+  ANNOUNCEMENT
+}
+
+model User {
+  id          Int       @id @default(autoincrement())
+  googleId    String    @unique
+  email       String    @unique
+  name        String
+  avatar      String?   @db.Text
+  role        Role      @default(REGISTERED_USER)
+  token       String    @unique @db.VarChar(64)
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  interactions       UserContentInteraction[]
+  recentlyViewed     RecentlyViewed[]
+  interests          UserInterest[]
+  invitations        Invitation[]
+  emailCampaigns     EmailCampaign[]
+  emailEngagements   EmailEngagement[]
+  conversions        UserConversion[]
+
+  @@map("users")
+}
+
+model Service {
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(100)
+  slug        String     @unique @db.VarChar(120)
+  description String?    @db.Text
+  icon        String?    @db.VarChar(10)
+  imageUrl    String?    @db.Text
+  color       String?    @db.VarChar(20)
+  visibility  Visibility @default(PUBLIC)
+  isActive    Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  contents      GalleryContent[]
+  inquiries     Inquiry[]
+  userInterests UserInterest[]
+  testimonials  Testimonial[]
+  surveys       Survey[]
+
+  @@map("services")
+}
+
+model Product {
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(100)
+  slug        String     @unique @db.VarChar(120)
+  description String?    @db.Text
+  icon        String?    @db.VarChar(10)
+  imageUrl    String?    @db.Text
+  color       String?    @db.VarChar(20)
+  visibility  Visibility @default(PUBLIC)
+  isActive    Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  contents      GalleryContent[]
+  userInterests UserInterest[]
+  testimonials  Testimonial[]
+  surveys       Survey[]
+
+  @@map("products")
+}
+
+model Tag {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(50)
+  slug       String   @unique @db.VarChar(60)
+  color      String?  @db.VarChar(20)
+  usageCount Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  contents GalleryContentTag[]
+
+  @@map("tags")
+}
+
+model GalleryContent {
+  id           Int         @id @default(autoincrement())
+  title        String      @db.VarChar(200)
+  description  String?     @db.Text
+  contentType  ContentType
+  fileUrl      String?     @db.Text
+  externalUrl  String?     @db.Text
+  thumbnailUrl String?     @db.Text
+  fileName     String?     @db.VarChar(255)
+  fileSize     Int?
+  mimeType     String?     @db.VarChar(100)
+  visibility   Visibility  @default(PUBLIC)
+  credits      String?     @db.VarChar(255)
+  contentDate  DateTime?
+  viewCount    Int         @default(0)
+  likeCount    Int         @default(0)
+  ratingSum    Int         @default(0)
+  ratingCount  Int         @default(0)
+  isActive     Boolean     @default(true)
+  sortOrder    Int         @default(0)
+
+  serviceId Int?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  uploadedById Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tags           GalleryContentTag[]
+  interactions   UserContentInteraction[]
+  recentlyViewed RecentlyViewed[]
+  conversions    UserConversion[]
+
+  @@map("gallery_contents")
+}
+
+model GalleryContentTag {
+  contentId Int
+  tagId     Int
+  content   GalleryContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  tag       Tag            @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([contentId, tagId])
+  @@map("gallery_content_tags")
+}
+
+model UserContentInteraction {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  contentId Int
+  liked     Boolean  @default(false)
+  rating    Int?
+  favorited Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content GalleryContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contentId])
+  @@index([userId])
+  @@index([contentId])
+  @@map("user_content_interactions")
+}
+
+model RecentlyViewed {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  contentId Int
+  viewedAt  DateTime @default(now())
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content GalleryContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contentId])
+  @@index([userId])
+  @@index([viewedAt])
+  @@map("recently_viewed")
+}
+
+model SearchEvent {
+  id          Int      @id @default(autoincrement())
+  query       String   @db.VarChar(500)
+  filters     String?  @db.Text
+  resultCount Int      @default(0)
+  hasResults  Boolean  @default(true)
+  userId      Int?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([query])
+  @@index([hasResults])
+  @@map("search_events")
+}
+
+model UserConversion {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  contentId   Int
+  conversionType String  @db.VarChar(50)
+  source      String?  @db.VarChar(100)
+  metadata    String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content GalleryContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([contentId])
+  @@index([conversionType])
+  @@index([createdAt])
+  @@map("user_conversions")
+}
+
+model EmailCampaign {
+  id              Int                   @id @default(autoincrement())
+  name            String                @db.VarChar(200)
+  subject         String                @db.VarChar(200)
+  content         String                @db.Text
+  type            EmailCampaignType     @default(PROMOTIONAL)
+  status          EmailCampaignStatus   @default(DRAFT)
+  createdById     Int
+  createdBy       User                  @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  
+  recipientCount  Int                   @default(0)
+  sentCount       Int                   @default(0)
+  openCount       Int                   @default(0)
+  clickCount      Int                   @default(0)
+  conversionCount Int                   @default(0)
+  bounceCount     Int                   @default(0)
+  
+  scheduledAt     DateTime?
+  sentAt          DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  engagements     EmailEngagement[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("email_campaigns")
+}
+
+model EmailEngagement {
+  id              Int       @id @default(autoincrement())
+  campaignId      Int
+  userId          Int
+  campaign        EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  sent            Boolean   @default(true)
+  opened          Boolean   @default(false)
+  clicked         Boolean   @default(false)
+  converted       Boolean   @default(false)
+  bounced         Boolean   @default(false)
+  
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  convertedAt     DateTime?
+  bouncedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([campaignId, userId])
+  @@index([campaignId])
+  @@index([userId])
+  @@index([opened])
+  @@index([clicked])
+  @@index([converted])
+  @@map("email_engagements")
+}
+
+model Inquiry {
+  id          Int           @id @default(autoincrement())
+  type        InquiryType   @default(GENERAL)
+  name        String        @db.VarChar(150)
+  email       String        @db.VarChar(150)
+  phone       String?       @db.VarChar(30)
+  education   String?       @db.VarChar(200)
+  resumeUrl   String?       @db.Text
+  serviceId   Int?
+  service     Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  budgetRange String?       @db.VarChar(50)
+  message     String?       @db.Text
+  status      InquiryStatus @default(NEW)
+  adminNotes  String?       @db.Text
+  userId      Int?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+  @@map("inquiries")
+}
+
+model UserInterest {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceId Int?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, serviceId, productId])
+  @@index([userId])
+  @@map("user_interests")
+}
+
+model Invitation {
+  id            Int              @id @default(autoincrement())
+  email         String           @db.VarChar(150)
+  name          String?          @db.VarChar(150)
+  token         String           @unique @db.VarChar(64)
+  interestData  String?          @db.Text
+  customMessage String?          @db.Text
+  status        InvitationStatus @default(PENDING)
+  sentAt        DateTime?
+  acceptedAt    DateTime?
+  failReason    String?          @db.Text
+  invitedById   Int?
+  invitedBy     User?            @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([status])
+  @@index([email])
+  @@map("invitations")
+}
+
+model Testimonial {
+  id           Int               @id @default(autoincrement())
+  authorName   String            @db.VarChar(150)
+  authorTitle  String?           @db.VarChar(150)
+  authorAvatar String?           @db.Text
+  content      String            @db.Text
+  rating       Int?
+  status       TestimonialStatus @default(PENDING)
+  featured     Boolean           @default(false)
+  sortOrder    Int               @default(0)
+  serviceId    Int?
+  service      Service?          @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  productId    Int?
+  product      Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([status])
+  @@index([featured])
+  @@map("testimonials")
+}
+
+model Survey {
+  id          Int          @id @default(autoincrement())
+  title       String       @db.VarChar(200)
+  description String?      @db.Text
+  status      SurveyStatus @default(DRAFT)
+  publishedAt DateTime?
+  closedAt    DateTime?
+  sortOrder   Int          @default(0)
+  serviceId   Int?
+  service     Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  productId   Int?
+  product     Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  results     SurveyResult[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status])
+  @@map("surveys")
+}
+
+model SurveyResult {
+  id        Int      @id @default(autoincrement())
+  surveyId  Int
+  survey    Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  question  String   @db.VarChar(300)
+  chartType String   @default("bar") @db.VarChar(20)
+  data      String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("survey_results")
+}
